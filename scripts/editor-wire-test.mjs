@@ -1,0 +1,56 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /Digital Circuits Lab/i }).first().click();
+await page.waitForTimeout(300);
+await page.getByRole('button', { name: /New blank/i }).click();
+await page.waitForTimeout(300);
+// arm NOT from palette
+await page.locator('.palette-btn', { hasText: 'NOT' }).first().click();
+await page.waitForTimeout(100);
+const canvas = page.locator('.circuit-canvas');
+const box = await canvas.boundingBox();
+if (!box) throw new Error('no canvas');
+await page.mouse.click(box.x + box.width * 0.58, box.y + box.height * 0.45);
+await page.waitForTimeout(300);
+const gate = page.locator('.circuit-part[aria-label$="NOT gate"]').first();
+console.log('gate aria:', await gate.getAttribute('aria-label'), 'bbox:', await gate.boundingBox());
+const gateId = await gate.getAttribute('data-part-id');
+const aPart = page.locator('.circuit-part[aria-label^="A ·"]').first();
+const yPart = page.locator('.circuit-part[aria-label^="Y ·"]').first();
+const aId = await aPart.getAttribute('data-part-id');
+const yId = await yPart.getAttribute('data-part-id');
+console.log('ids', aId, gateId, yId);
+const clickPin = async (partId, pin) => {
+  const loc = page.locator(`[data-pin-part="${partId}"][data-pin-key="${pin}"] .pin-hit`);
+  const b = await loc.boundingBox();
+  if (!b) throw new Error('pin not found ' + pin);
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForTimeout(150);
+};
+await clickPin(aId, 'out');
+await clickPin(gateId, 'a');
+await clickPin(gateId, 'y');
+await clickPin(yId, 'in');
+await page.waitForTimeout(300);
+console.log('wires:', await page.locator('.wire-group').count());
+console.log('io initial:', (await page.locator('.io-bar').innerText()).replace(/\n/g, ' '));
+const aToggle = page.locator('.io-bar .io-toggle').filter({ hasText: /^A/ }).first();
+await aToggle.click();
+await page.waitForTimeout(250);
+console.log('io A=1:', (await page.locator('.io-bar').innerText()).replace(/\n/g, ' '));
+// test truth table
+await page.locator('.inspector-tab', { hasText: 'Tests' }).click();
+await page.waitForTimeout(200);
+console.log('tests:', (await page.locator('.inspector-body').innerText()).slice(0, 300).replace(/\n/g, ' '));
+// undo a wire? delete selected wire after one click
+await page.locator('.wire-hit').first().click({ force: true });
+await page.waitForTimeout(200);
+console.log('delete enabled:', await page.getByRole('button', { name: 'Delete selection' }).isEnabled());
+await page.screenshot({ path: '/tmp/editor-wire.png' });
+console.log(logs.join('\n') || 'no errors');
+await browser.close();

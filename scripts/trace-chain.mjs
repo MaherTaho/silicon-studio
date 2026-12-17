@@ -1,0 +1,66 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /CPU Lab/i }).first().click();
+await page.waitForTimeout(300);
+for (let i=0;i<4;i++) { await page.getByRole('button', { name: 'Clock edge', exact: true }).click(); await page.waitForTimeout(110); }
+console.log('start:', (await page.locator('.cpu-program-status').innerText()).replace(/\n/g, ' '));
+await page.getByRole('button', { name: /Ask why Accumulator bit 3 is/i }).click();
+await page.waitForTimeout(200);
+await page.locator('.why-next-buttons button', { hasText: 'Open ALU inside' }).click();
+await page.waitForTimeout(350);
+console.log('components:', await page.locator('.lab-heading h1').innerText(), '| focus:', await page.locator('.bench-header h2').innerText(), '| crumb:', (await page.locator('.component-breadcrumb').innerText()).replace(/\n/g, ' '));
+await page.locator('.bench-construction-actions button', { hasText: 'Inspect ripple-carry adder' }).click();
+await page.waitForTimeout(250);
+console.log('adder:', await page.locator('.bench-header h2').innerText());
+await page.getByRole('button', { name: /Open full-adder gate circuit/i }).click();
+await page.waitForTimeout(350);
+console.log('digital:', await page.locator('.lab-heading h1').innerText(), '| design:', await page.locator('#digital-design-select').inputValue());
+// select AND gate in canvas
+const andPart = page.locator('.circuit-part[aria-label$="AND gate"]').first();
+console.log('AND parts found:', await page.locator('.circuit-part[aria-label$="AND gate"]').count());
+await andPart.click({ position: { x: 20, y: 20 }, force: true });
+await page.waitForTimeout(250);
+// ensure properties tab
+await page.locator('.inspector-tab', { hasText: 'Properties' }).click();
+await page.waitForTimeout(150);
+const openGate = page.getByRole('button', { name: /Open AND transistor circuit/i });
+console.log('gate link available:', await openGate.count());
+await openGate.click();
+await page.waitForTimeout(350);
+console.log('logic:', await page.locator('.lab-heading h1').innerText(), '| design:', await page.locator('#logic-design-select').inputValue());
+// select a transistor
+const pmos = page.locator('.circuit-part[aria-label$="PMOS transistor"]').first();
+console.log('pmos count:', await page.locator('.circuit-part[aria-label$="PMOS transistor"]').count());
+await pmos.click({ position: { x: 12, y: 12 }, force: true });
+await page.waitForTimeout(200);
+const inspectT = page.getByRole('button', { name: /Inspect transistor cross-section/i });
+console.log('transistor link:', await inspectT.count());
+await inspectT.click();
+await page.waitForTimeout(350);
+console.log('transistor lab:', await page.locator('.lab-heading h1').innerText());
+await page.locator('.inspector-tab', { hasText: 'Properties' }).click();
+await page.waitForTimeout(150);
+const openMat = page.getByRole('button', { name: /Open body material/i });
+console.log('material link:', await openMat.count());
+await openMat.click();
+await page.waitForTimeout(350);
+console.log('material lab:', await page.locator('.lab-heading h1').innerText());
+await page.locator('.inspector-tab', { hasText: 'Properties' }).click();
+await page.waitForTimeout(150);
+const inspectAtom = page.getByRole('button', { name: 'Inspect', exact: true });
+console.log('source inspect count:', await inspectAtom.count());
+await inspectAtom.click();
+await page.waitForTimeout(200);
+console.log('source dialog:', await page.locator('[role=dialog] h2').innerText());
+await page.getByRole('button', { name: /Close/i }).last().click();
+// return to CPU via rail and verify session
+await page.getByRole('button', { name: /CPU Lab/i }).first().click();
+await page.waitForTimeout(350);
+console.log('back to CPU:', (await page.locator('.cpu-program-status').innerText()).replace(/\n/g, ' '));
+console.log(logs.join('\n') || 'no errors');
+await browser.close();

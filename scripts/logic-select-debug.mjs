@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /Logic Gates Lab/i }).first().click();
+await page.waitForTimeout(400);
+console.log('pmos labels:', await page.locator('.circuit-part[aria-label$="PMOS transistor"]').evaluateAll(els => els.map(e => e.getAttribute('aria-label'))));
+const pmos = page.locator('.circuit-part[aria-label$="PMOS transistor"]').first();
+console.log('box', await pmos.boundingBox());
+await pmos.click({ position: { x: 12, y: 12 } });
+await page.waitForTimeout(250);
+console.log('selection inspector:', (await page.locator('.inspector-body').innerText()).slice(0, 800).replace(/\n/g, ' '));
+console.log('buttons:', await page.getByRole('button').allInnerTexts());
+await page.screenshot({ path: '/tmp/logic-select-debug.png' });
+await browser.close();

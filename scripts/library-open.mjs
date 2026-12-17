@@ -1,0 +1,34 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+const logs = [];
+page.on('console', (m) => { if (m.type() === 'error') logs.push(m.text()); });
+page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /Open Library/i }).click();
+await page.waitForTimeout(300);
+await page.getByRole('searchbox', { name: /Search Library/i }).fill('CMOS NAND');
+await page.waitForTimeout(250);
+const item = page.locator('.library-item', { hasText: 'CMOS NAND' }).first();
+await item.click();
+await page.waitForTimeout(200);
+await page.getByRole('button', { name: /Open a copy/i }).click();
+await page.waitForTimeout(450);
+console.log('lab:', await page.locator('.lab-heading h1').innerText());
+console.log('design select:', await page.locator('#logic-design-select').inputValue());
+console.log('toolbar badge:', (await page.locator('.design-select-group').innerText()).split('\n').slice(-3).join(' | '));
+console.log('new blank enabled:', await page.getByRole('button', { name: /New blank/i }).isEnabled());
+// verify library copy persisted
+await page.getByRole('button', { name: /Open Library/i }).click();
+await page.waitForTimeout(250);
+console.log('copy in listing:', await page.locator('.library-item', { hasText: 'CMOS NAND copy' }).count());
+// open built-in inverter reference
+await page.getByRole('searchbox', { name: /Search Library/i }).fill('CMOS inverter');
+await page.waitForTimeout(200);
+await page.locator('.library-item', { hasText: 'CMOS inverter (NOT)' }).first().click();
+await page.waitForTimeout(150);
+await page.getByRole('button', { name: /Open reference/i }).click();
+await page.waitForTimeout(400);
+console.log('reopened lab:', await page.locator('.lab-heading h1').innerText(), '| design:', await page.locator('#logic-design-select').inputValue());
+console.log(logs.join('\n') || 'no errors');
+await browser.close();

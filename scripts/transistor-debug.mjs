@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /Transistor Lab/i }).first().click();
+await page.waitForTimeout(300);
+console.log(await page.locator('.logic-actions, .goal-actions').allInnerTexts());
+console.log(await page.getByRole('button').allInnerTexts());
+await page.locator('.inspector-tab', { hasText: 'Tests' }).click();
+await page.waitForTimeout(200);
+console.log((await page.locator('.inspector-body').innerText()).slice(0,1200));
+await browser.close();

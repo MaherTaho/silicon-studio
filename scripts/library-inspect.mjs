@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.goto('http://127.0.0.1:5173', { waitUntil: 'networkidle' });
+await page.getByRole('button', { name: /Library/i }).click();
+await page.waitForTimeout(400);
+const search = page.getByRole('searchbox', { name: /Search Library/i });
+await search.fill('CMOS AND');
+await page.waitForTimeout(200);
+await page.locator('.library-item').first().click();
+await page.waitForTimeout(200);
+console.log(await page.locator('.library-preview-frame').count());
+const info = await page.evaluate(() => {
+  const f = document.querySelector('.library-preview-frame');
+  const p = document.querySelector('.library-preview');
+  const s = document.querySelector('.circuit-preview-svg');
+  const r = (el) => el ? {rect: el.getBoundingClientRect().toJSON(), display: getComputedStyle(el).display, overflow: getComputedStyle(el).overflow, html: el.outerHTML.slice(0,200)} : null;
+  return {f: r(f), p: r(p), s: r(s)};
+});
+console.log(JSON.stringify(info, null, 2));
+await browser.close();
